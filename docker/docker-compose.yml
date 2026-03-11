@@ -1,0 +1,57 @@
+services:
+
+  scylla:
+    image: scylladb/scylla:5.4
+    container_name: iron-ledger-scylla
+    # --smp: CPU shards to use (match your core count for production)
+    # --memory: RAM allocation
+    # --developer-mode: disables disk I/O scheduling for dev machines
+    command: >
+      --smp 2
+      --memory 2G
+      --overprovisioned 1
+      --developer-mode 1
+    ports:
+      - "9042:9042"   # CQL native transport
+      - "9180:9180"   # Prometheus metrics endpoint (Scylla internal)
+    volumes:
+      - scylla-data:/var/lib/scylla
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "DESCRIBE KEYSPACES"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  prometheus:
+    image: prom/prometheus:v2.50.0
+    container_name: iron-ledger-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=7d'
+    depends_on:
+      scylla:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:10.3.0
+    container_name: iron-ledger-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_SECURITY_ADMIN_PASSWORD=ironledger
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  scylla-data:
+  grafana-data:

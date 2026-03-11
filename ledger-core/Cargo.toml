@@ -1,0 +1,7 @@
+[package]
+name = "ledger-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Dependencies will be inherited from the workspace
